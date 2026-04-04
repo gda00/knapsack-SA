@@ -1,0 +1,26 @@
+{
+    "small": {
+        "file": "small_knapsack.json",
+        "capacity": 60,
+        "tmin": 0.1,
+        "alpha": 0.95,
+        "trials_per_temp": 10,
+        "seed": 42
+    },
+    "medium": {
+        "file": "medium_knapsack.json",
+        "capacity": 750,
+        "tmin": 0.01,
+        "alpha": 0.99,
+        "trials_per_temp": 50,
+        "seed": 42
+    },
+    "big": {
+        "file": "big_knapsack.json",
+        "capacity": 12947,
+        "tmin": 0.001,
+        "alpha": 0.99,
+        "trials_per_temp": 100,
+        "seed": 42
+    }
+}

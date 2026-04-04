@@ -1,90 +1,109 @@
 import math
 import random
+import json
 
-def bitflip(output):
-    index = random.randint(0, len(output) - 1)
+def load_data(file_path):
+    with open(file_path, 'r') as file:
+        return json.load(file)
 
-    if output[index] == 0:
-        output[index] = 1
+def bitflip(state, value, weight, knapsack, unflip):
+
+    if unflip == -1:
+        index = random.randint(0, len(state) - 1)
     else:
-        output[index] = 0
+        index = unflip
 
-    return output
+    if state[index] == 0:
+        state[index] = 1
+        value = value + knapsack[index]["value"]
+        weight = weight + knapsack[index]["weight"]
+    else:
+        state[index] = 0
+        value = value - knapsack[index]["value"]
+        weight = weight - knapsack[index]["weight"]
 
-def current_weight(knapsack, state):
+    return state, value, weight, index
+
+def metrics(state, knapsack):
+    total_value = 0
     total_weight = 0
 
     for index, item in enumerate(knapsack):
         if state[index] == 1:
+            total_value += item["value"]
             total_weight += item["weight"]
 
-    return total_weight
+    return total_value, total_weight
 
-def current_value(state, knapsack):
-    total_value = 0
-
-    for index, item in enumerate(knapsack):
-        if state[index] == 1:
-            total_value += item["value"]
-
-    return total_value
-
-def solve(knapsack, t0, b, alpha, tmin, output):
+def solve(knapsack, t0, b, alpha, tmin, output, config):
+    viable_neighbourhood = len(knapsack)*config['trials_per_temp']
     current_state = output
+    best_state = current_state
+    best_value = 0
 
     while t0 > tmin:
-        explorer = 0
+        neighbourhood = 0
+        current_value, current_weight = metrics(current_state, knapsack)
 
-        while explorer < pow(2, len(current_state)/4):
+        while neighbourhood < viable_neighbourhood:
+            next_state, next_value, next_weight, flipped_index = bitflip(current_state, current_value, current_weight, knapsack, -1)
 
-            next_state = bitflip(current_state)
+            delta = next_value - current_value
 
-            current_state_value = current_value(current_state, knapsack)
-            next_state_value = current_value(next_state, knapsack)
+            if delta >= 0 and next_weight <= b:
+                if best_value < next_value:
+                    best_state = next_state.copy()
+                    best_value = next_value
 
-            delta = next_state_value - current_state_value
-
-            next_state_weight = current_weight(next_state, knapsack)
-
-            if delta >= 0 & next_state_weight <= b:
                 current_state = next_state
+                current_value = next_value
+                current_weight = next_weight
 
             else:
-                dice = random.random()
-                probability = math.exp(delta/t0)
-                if dice < probability:
-                    current_state = next_state
+                if next_weight <= b:
+                    if random.random() < math.exp(delta/t0):
+                        current_state = next_state
+                        current_value = next_value
+                        current_weight = next_weight
+                    else:
+                        bitflip(current_state, current_value, current_weight, knapsack, flipped_index)
+                else:
+                    bitflip(current_state, current_value, current_weight, knapsack, flipped_index)
 
-            explorer += 1
+            neighbourhood += 1
 
         t0 = t0*alpha
 
-        output = current_state
+        output = best_state
 
     return output
 
 def main():
+    all_configs = load_data('config_sa.json')
 
-    knapsack = [{"weight": 15, "value": 9},
-                {"weight": 2, "value": 1},
-                {"weight": 5, "value": 15},
-                {"weight": 7, "value": 42},
-                {"weight": 11, "value": 67},]
+    tag = 'big'
+    config = all_configs[tag]
 
-    b = 25
-    t0 = 0
-    tmin = 1
-    alpha = 0.55
+    knapsack = load_data(config['file'])
+
+    b = config['capacity']
+    tmin = config['tmin']
+    alpha = config['alpha']
+
     output = []
+    total_value = 0
 
-    random.seed(67)
+    random.seed(config['seed'])
 
     for item in knapsack:
-        t0 += item["weight"]
+        total_value += item["value"]
         output.append(0)
 
-    print(f"Best Solution found: {solve(knapsack, t0, b, alpha, tmin, output)}")
+    t0 = total_value/len(knapsack)
+
+    solution = solve(knapsack, t0, b, alpha, tmin, output, config)
+    print(f"Best Solution found: {solution}")
+    print(f"Best Value and Weight: {metrics(solution, knapsack)}")
 
 if __name__ == '__main__':
-
     main()
